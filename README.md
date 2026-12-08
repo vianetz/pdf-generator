@@ -14,7 +14,7 @@ composer require vianetz/pdf-generator
 ```
 
 Requires PHP 7.4 or later. Optionally install `horstoeko/zugferd` for attachments (ZUGFeRD / Factur-X)
-or `tecnickcom/tcpdf` for the TCPDF based merger.
+or `tecnickcom/tcpdf` for the TCPDF based merger (only works with `tecnickcom/tcpdf` 6.x).
 
 ## Usage
 
