@@ -72,12 +72,25 @@ final class Dompdf extends AbstractGenerator
      */
     private function getDompdfOptions(): array
     {
-        return [
-            'isPhpEnabled' => true,
-            'isRemoteEnabled' => true,
-            'chroot' => $this->config->getChrootDir(),
+        $options = [
+            'isPhpEnabled' => $this->config->isPhpEnabled(),
+            'isRemoteEnabled' => $this->config->isRemoteEnabled(),
+            'isJavascriptEnabled' => $this->config->isJavascriptEnabled(),
             'fontCache' => $this->config->getTempDir(),
         ];
+
+        $chrootDir = $this->config->getChrootDir();
+        if ($chrootDir !== null) {
+            // Dompdf splits strings on commas.
+            $options['chroot'] = [$chrootDir];
+        }
+
+        // Never empty, dompdf reads that as "every host".
+        if ($this->config->isRemoteEnabled()) {
+            $options['allowedRemoteHosts'] = $this->config->getAllowedRemoteHosts();
+        }
+
+        return $options;
     }
 
     /** @see https://github.com/dompdf/dompdf/issues/1636#issuecomment-490372233 */

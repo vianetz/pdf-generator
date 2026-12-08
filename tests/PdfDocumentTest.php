@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\Model\PdfDocument;
@@ -27,7 +28,7 @@ final class PdfDocumentTest extends TestCase
 {
     use TempFiles;
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         parent::tearDown();
 
@@ -52,6 +53,7 @@ final class PdfDocumentTest extends TestCase
     }
 
     /** @dataProvider invalidFileNameDataProvider */
+    #[DataProvider('invalidFileNameDataProvider')]
     public function testInvalidFileNameThrowsFileNotFoundException(string $fileName): void
     {
         $this->expectException(FileNotFoundException::class);

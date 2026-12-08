@@ -56,7 +56,7 @@ final class PdfTest extends TestCase
         return PdfFactory::general()->create($config);
     }
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         parent::tearDown();
 

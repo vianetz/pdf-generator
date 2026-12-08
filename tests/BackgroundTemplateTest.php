@@ -34,7 +34,7 @@ final class BackgroundTemplateTest extends TestCase
 
     private const PDF_STRING = '%PDF-1.4 does not matter, the merger is mocked';
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         parent::tearDown();
 

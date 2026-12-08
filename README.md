@@ -57,6 +57,24 @@ $pdf = \Vianetz\Pdf\Model\PdfFactory::general()->create($config);
 Supported paper sizes are `a3`, `a4`, `a5`, `letter` and `legal` - any other size throws an
 `UnsupportedPaperSizeException`. See `Config` for further settings (temp dir, chroot dir).
 
+### Security
+
+The renderer is locked down by default - it executes no inline php, embeds no javascript, loads nothing
+remote and reads none of your local files. Grant only what your templates actually need:
+
+```php
+$config->setChrootDir('/var/www/media')                 // local images live here
+    ->setAllowedRemoteHosts(['images.example.com'])     // fetch remote images and stylesheets from these hosts
+    ->setIsJavascriptEnabled(true)                      // embed `<script type="text/javascript">` into the pdf
+    ->setIsPhpEnabled(true);                            // run `<script type="text/php">`
+```
+
+> [!warning]
+> Enable inline php only for templates you fully control - it is arbitrary code execution. Remote loading is
+> always limited to the hosts you list, there is deliberately no way to allow every host. The file system
+> root is rejected as chroot directory with an `UnsupportedChrootDirException`, as it would let any document
+> read every file the process can.
+
 ### Background templates
 
 Each page can be stamped onto a template PDF, e.g. your letterhead:
@@ -137,7 +155,6 @@ try {
 ### Tips & Tricks
 
 - The string literal `__PDF_TPC__` will be replaced with the total page count
-- Inline PHP and remote resources are enabled in the renderer, so do **not** pass untrusted HTML
 
 ## Frequently Asked Questions
 Please find the Frequently Asked Questions [on my website](https://www.vianetz.com/en/faq).

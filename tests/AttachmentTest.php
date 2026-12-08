@@ -39,7 +39,7 @@ final class AttachmentTest extends TestCase
 
     private const XML_CONTENTS = '<?xml version="1.0" encoding="UTF-8"?><CrossIndustryInvoice/>';
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         parent::tearDown();
 
