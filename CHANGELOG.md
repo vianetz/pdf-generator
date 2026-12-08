@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-08
 ### Changed
 - Renderer is locked down by default: no inline php, javascript or remote resources and no chroot to `/`, see `Config` for the options to enable them
 - Remote resources can only be loaded from hosts allowed via `Config::setAllowedRemoteHosts()`
