@@ -27,7 +27,6 @@ use Vianetz\Pdf\Model\Generator\AbstractGenerator;
 use Vianetz\Pdf\Model\Generator\Dompdf;
 use Vianetz\Pdf\Model\HtmlDocument;
 use Vianetz\Pdf\Model\Merger\Fpdf;
-use Vianetz\Pdf\Model\Merger\Fpdi;
 use Vianetz\Pdf\Model\MergerInterface;
 use Vianetz\Pdf\Model\NoneEventManager;
 use Vianetz\Pdf\Model\Pdfable;
@@ -56,7 +55,7 @@ final class PdfTest extends TestCase
         return PdfFactory::general()->create($config);
     }
 
-    public function tearDown(): void
+    protected function tearDown(): void
     {
         parent::tearDown();
 
@@ -267,23 +266,6 @@ final class PdfTest extends TestCase
             PdfContents::pageCount($referenceMock->toPdf()),
             PdfContents::pageCount($pdfMock->toPdf())
         );
-    }
-
-    /** The same check for the tcpdf merger, whose destructor makes it the riskiest clone target. */
-    public function testDocumentAddedAfterAFirstRenderIsIncludedWhenMergingWithTcpdf(): void
-    {
-        if (! class_exists(\TCPDF::class)) {
-            self::markTestSkipped('the suggested package tecnickcom/tcpdf is not installed');
-        }
-
-        $config = new Config();
-        $pdfMock = new \Vianetz\Pdf\Model\Pdf($config, new NoneEventManager(), new Dompdf($config), new Fpdi($config));
-
-        $pdfMock->add($this->getDocumentWithMarker('FIRST-DOCUMENT'));
-        $this->assertEquals(1, PdfContents::pageCount($pdfMock->toPdf()));
-
-        $pdfMock->add($this->getDocumentWithMarker('SECOND-DOCUMENT'));
-        $this->assertEquals(2, PdfContents::pageCount($pdfMock->toPdf()));
     }
 
     public function testMergerGivenToTheConstructorIsNotConsumedByARender(): void

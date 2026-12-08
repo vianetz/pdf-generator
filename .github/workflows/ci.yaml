@@ -57,7 +57,7 @@ jobs:
       with:
         php_version: ${{ matrix.php-version }}
         command: 'require'
-        args: 'horstoeko/zugferd tecnickcom/tcpdf'
+        args: 'horstoeko/zugferd'
 
     - name: Run PHPUnit tests
       run: vendor/bin/phpunit

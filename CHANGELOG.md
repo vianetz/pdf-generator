@@ -4,42 +4,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [6.1.0] - 2026-08-09
-### Added
-- Tests for background templates, attachments, the `__PDF_TPC__` placeholder and pdf merging
-### Fixed
-- Adding a document or an attachment after a first render no longer fails with "FPDF error: The document
-  is closed" - every render now merges into an unused copy of the merger instead of the one the previous
-  render has already closed. The 6.0.0 fix only reset the cached contents, which made the second render
-  replay all documents into the exhausted merger.
+## [7.0.0] - 2026-12-08
 ### Changed
-- Mergers that keep mutable state in object properties have to implement `__clone()` - the built-in mergers
-  do, custom implementations of `MergerInterface` need to follow, see the interface documentation
-- The merger passed to `Pdf::__construct()` is no longer written to, as every render works on a copy of it -
-  code reaching into that merger instance after a render now finds it empty
-- Observers of `vianetz_pdf_document_render_before` / `_after` receive a new `PdfMerge` instance per render,
-  so one must not be kept beyond the render it belongs to
-- Tests moved from `src/Test/` to `tests/` and mapped via `autoload-dev`, so the test classes are no
-  longer reachable through the production autoloader
-- Tests write to the system temp dir instead of the working directory, and clean up after themselves
+- Renderer is locked down by default: no inline php, javascript or remote resources and no chroot to `/`, see `Config` for the options to enable them
+- Remote resources can only be loaded from hosts allowed via `Config::setAllowedRemoteHosts()`
+- `Config::setChrootDir()` rejects the file system root
+- Dompdf library to version 3.1 or higher
 ### Removed
-- Tests, CI workflow and tooling config are no longer part of the distributed package
+- TCPDF based merger `Merger\Fpdi`, use the default `Merger\Fpdf` instead (FPDI does not support `tecnickcom/tcpdf` 7 and above)
+
+## [6.1.0] - 2026-08-09
+### Changed
+- Every render works on a copy of the merger, so custom mergers with mutable state have to implement `__clone()`
+- Tests are no longer part of the distributed package
+### Fixed
+- "FPDF error: The document is closed" when adding a document or attachment after a first render
 
 ## [6.0.0] - 2026-08-09
-### Added
-- `PaperSize` model and `UnsupportedPaperSizeException`
 ### Changed
-- **Breaking:** Supported paper sizes limited to a3, a4, a5, letter and legal - `Config::setPdfSize()`
-  validates and normalizes the given size right away
-- **Breaking:** `Vianetz\Pdf\Exception` is an interface now instead of a base class - catching it is
-  unaffected and covers `FileNotFoundException` as well now
-- Our exceptions extend the SPL exception matching their nature, i.e. `\RuntimeException` or
-  `\InvalidArgumentException`
-- Mergers that cannot handle attachments throw a `\LogicException`
+- Supported paper sizes limited to a3, a4, a5, letter and legal
+- `Vianetz\Pdf\Exception` is an interface now, all exceptions extend the matching SPL exception
 ### Fixed
-- Missing or unreadable files result in a `FileNotFoundException` instead of an empty document
-- Attachments added after a first render are no longer silently dropped
-- An empty `Pdfable` document results in a `NoDataException` instead of a pdf parser error
+- Missing files, empty documents and attachments added after a render no longer result in incomplete PDFs
 
 ## [5.0.0] - 2025-01-10
 ### Added

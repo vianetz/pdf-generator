@@ -19,9 +19,11 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\PaperSize;
+use Vianetz\Pdf\UnsupportedChrootDirException;
 use Vianetz\Pdf\UnsupportedPaperSizeException;
 
 final class ConfigTest extends TestCase
@@ -46,5 +48,30 @@ final class ConfigTest extends TestCase
         $this->expectException(UnsupportedPaperSizeException::class);
 
         (new Config())->setPdfSize('b5');
+    }
+
+    public function testChrootDirIsAccepted(): void
+    {
+        $this->assertEquals(__DIR__, (new Config())->setChrootDir(__DIR__)->getChrootDir());
+    }
+
+    /** @return array<string,array{string}> */
+    public static function unsupportedChrootDirDataProvider(): array
+    {
+        return [
+            'root' => ['/'],
+            'root in disguise' => [__DIR__ . str_repeat('/..', substr_count(__DIR__, '/'))],
+            'empty' => [''],
+            'blank' => ['  '],
+        ];
+    }
+
+    /** @dataProvider unsupportedChrootDirDataProvider */
+    #[DataProvider('unsupportedChrootDirDataProvider')]
+    public function testUnsupportedChrootDirThrowsExceptionRightAway(string $chrootDir): void
+    {
+        $this->expectException(UnsupportedChrootDirException::class);
+
+        (new Config())->setChrootDir($chrootDir);
     }
 }

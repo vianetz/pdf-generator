@@ -19,6 +19,8 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Model;
 
+use Vianetz\Pdf\UnsupportedChrootDirException;
+
 final class Config
 {
     public const PAPER_ORIENTATION_LANDSCAPE = 'landscape';
@@ -33,7 +35,14 @@ final class Config
     private string $pdfTitle = '';
     private bool $isDebugMode = false;
     private string $tempDir = '';
-    private string $chrootDir = '/';
+
+    /** What the renderer may do with the html - all default to the safe option. */
+    private bool $isPhpEnabled = false;
+    private bool $isJavascriptEnabled = false;
+    /** Null keeps the renderer's default, i.e. its install directory. */
+    private ?string $chrootDir = null;
+    /** @var list<string> Empty disables remote loading. */
+    private array $allowedRemoteHosts = [];
 
     public function __construct()
     {
@@ -70,9 +79,30 @@ final class Config
         return $this->tempDir;
     }
 
-    public function getChrootDir(): string
+    public function getChrootDir(): ?string
     {
         return $this->chrootDir;
+    }
+
+    public function isPhpEnabled(): bool
+    {
+        return $this->isPhpEnabled;
+    }
+
+    public function isRemoteEnabled(): bool
+    {
+        return $this->allowedRemoteHosts !== [];
+    }
+
+    public function isJavascriptEnabled(): bool
+    {
+        return $this->isJavascriptEnabled;
+    }
+
+    /** @return list<string> */
+    public function getAllowedRemoteHosts(): array
+    {
+        return $this->allowedRemoteHosts;
     }
 
     /** @throws \Vianetz\Pdf\UnsupportedPaperSizeException */
@@ -118,9 +148,50 @@ final class Config
         return $this;
     }
 
+    /**
+     * Directory the renderer may read local files from, e.g. your logo. The file system root is rejected.
+     *
+     * @throws \Vianetz\Pdf\UnsupportedChrootDirException
+     */
     public function setChrootDir(string $chrootDir): self
     {
+        $realPath = realpath($chrootDir);
+        if (trim($chrootDir) === '' || ($realPath !== false && dirname($realPath) === $realPath)) {
+            throw new UnsupportedChrootDirException(
+                'Chroot dir "' . $chrootDir . '" is not supported, use the directory holding your files instead.'
+            );
+        }
+
         $this->chrootDir = $chrootDir;
+
+        return $this;
+    }
+
+    /** Execute `<script type="text/php">` - arbitrary code execution, so only for html you fully control. */
+    public function setIsPhpEnabled(bool $isPhpEnabled): self
+    {
+        $this->isPhpEnabled = $isPhpEnabled;
+
+        return $this;
+    }
+
+    /** Embed `<script type="text/javascript">` into the pdf, where it runs in the reader's pdf viewer. */
+    public function setIsJavascriptEnabled(bool $isJavascriptEnabled): self
+    {
+        $this->isJavascriptEnabled = $isJavascriptEnabled;
+
+        return $this;
+    }
+
+    /**
+     * Load remote images and stylesheets from these hosts only - an empty list disables remote loading.
+     * Deliberately no "every host", as the requests are made from your server.
+     *
+     * @param list<string> $allowedRemoteHosts
+     */
+    public function setAllowedRemoteHosts(array $allowedRemoteHosts): self
+    {
+        $this->allowedRemoteHosts = $allowedRemoteHosts;
 
         return $this;
     }

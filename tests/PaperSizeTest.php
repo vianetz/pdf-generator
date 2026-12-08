@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Test;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Vianetz\Pdf\Model\PaperSize;
 use Vianetz\Pdf\UnsupportedPaperSizeException;
@@ -50,12 +51,14 @@ final class PaperSizeTest extends TestCase
     }
 
     /** @dataProvider supportedSizeNameDataProvider */
+    #[DataProvider('supportedSizeNameDataProvider')]
     public function testSupportedSizeNameIsAccepted(string $name): void
     {
         $this->assertEquals($name, PaperSize::fromName($name)->toString());
     }
 
     /** @dataProvider unsupportedSizeNameDataProvider */
+    #[DataProvider('unsupportedSizeNameDataProvider')]
     public function testUnsupportedSizeNameThrowsException(string $name): void
     {
         $this->expectException(UnsupportedPaperSizeException::class);
