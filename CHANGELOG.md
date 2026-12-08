@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Remote resources can only be loaded from hosts allowed via `Config::setAllowedRemoteHosts()`
 - `Config::setChrootDir()` rejects the file system root
 - Dompdf library to version 3.1 or higher
-### Fixed
-- TCPDF merger failing with "unable to read file: helvetica.json" or "Call to undefined method setasign\Fpdi\Tcpdf\Fpdi::_out()" by declaring a conflict with `tecnickcom/tcpdf` 7 and above, which FPDI does not support
+### Removed
+- TCPDF based merger `Merger\Fpdi`, use the default `Merger\Fpdf` instead (FPDI does not support `tecnickcom/tcpdf` 7 and above)
 
 ## [6.1.0] - 2026-08-09
 ### Changed

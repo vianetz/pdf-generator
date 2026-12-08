@@ -24,7 +24,6 @@ use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\Generator\Dompdf;
 use Vianetz\Pdf\Model\HtmlDocument;
 use Vianetz\Pdf\Model\Merger\Fpdf;
-use Vianetz\Pdf\Model\Merger\Fpdi;
 use Vianetz\Pdf\Model\Merger\ZugferdFpdf;
 use Vianetz\Pdf\Model\NoneEventManager;
 use Vianetz\Pdf\Model\Pdf;
@@ -74,23 +73,6 @@ final class AttachmentTest extends TestCase
         $this->expectExceptionMessageMatches('/' . preg_quote(Fpdf::class, '/') . '/');
 
         (new Fpdf())->addAttachment('attachment.xml');
-    }
-
-    private function requireTcpdfPackage(): void
-    {
-        if (! class_exists(\TCPDF::class)) {
-            self::markTestSkipped('the suggested package tecnickcom/tcpdf is not installed');
-        }
-    }
-
-    public function testTcpdfMergerCannotAddAttachments(): void
-    {
-        $this->requireTcpdfPackage();
-
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/' . preg_quote(Fpdi::class, '/') . '/');
-
-        (new Fpdi())->addAttachment('attachment.xml');
     }
 
     public function testZugferdMergerEmbedsTheAttachment(): void

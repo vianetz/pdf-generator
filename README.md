@@ -13,8 +13,7 @@ More information about this PDF API can also be found [on my website](https://ww
 composer require vianetz/pdf-generator
 ```
 
-Requires PHP 7.4 or later. Optionally install `horstoeko/zugferd` for attachments (ZUGFeRD / Factur-X)
-or `tecnickcom/tcpdf` for the TCPDF based merger (only works with `tecnickcom/tcpdf` 6.x).
+Requires PHP 7.4 or later. Optionally install `horstoeko/zugferd` for attachments (ZUGFeRD / Factur-X).
 
 ## Usage
 
@@ -103,7 +102,7 @@ $pdfMerge->mergePdfString(file_get_contents('test2.pdf'));
 file_put_contents('result.pdf', $pdfMerge->toPdf());
 ```
 
-`PdfMerge::create()` optionally takes the merger to use - `Merger\Fpdf` (default) or `Merger\Fpdi` (TCPDF).
+`PdfMerge::create()` optionally takes the merger to use - `Merger\Fpdf` (default) or `Merger\ZugferdFpdf`.
 Pages are placed on the configured paper size, so a larger source gets cropped.
 
 ### Attachments (ZUGFeRD / Factur-X)
