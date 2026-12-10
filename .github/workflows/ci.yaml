@@ -25,9 +25,34 @@ jobs:
       with:
         php-version: ${{ matrix.php-version }}
 
-    - uses: php-actions/composer@v6
+    - name: Validate composer.json
+      run: composer validate --strict
+
+    - name: Install dependencies
+      run: composer update --no-interaction --no-progress
+
+    - name: Run PHPUnit tests
+      run: vendor/bin/phpunit
+
+  # Consumers may still have the oldest versions our constraints allow, so check both ends of the supported PHP range against them.
+  test-lowest-dependencies:
+    name: Tests with lowest dependencies (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: [ "7.4", "8.6" ]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
       with:
-        php_version: ${{ matrix.php-version }}
+        php-version: ${{ matrix.php-version }}
+
+    - name: Install lowest dependencies
+      run: composer update --prefer-lowest --prefer-stable --no-interaction --no-progress
 
     - name: Run PHPUnit tests
       run: vendor/bin/phpunit
@@ -49,21 +74,13 @@ jobs:
       with:
         php-version: ${{ matrix.php-version }}
 
-    - uses: php-actions/composer@v6
-      with:
-        php_version: ${{ matrix.php-version }}
-
-    - uses: php-actions/composer@v6
-      with:
-        php_version: ${{ matrix.php-version }}
-        command: 'require'
-        args: 'horstoeko/zugferd'
+    # Without a lock file, require resolves all dependencies anyway, so no separate install step is needed.
+    - name: Install dependencies with suggested packages
+      run: composer require --no-interaction --no-progress horstoeko/zugferd
 
     - name: Run PHPUnit tests
       run: vendor/bin/phpunit
 
     # Static analysis only runs here because it needs every class to resolve, which the suggested packages provide.
-    - uses: php-actions/phpstan@v3
-      with:
-        path: src/ tests/
-        php_version: ${{ matrix.php-version }}
+    - name: Run PHPStan
+      run: vendor/bin/phpstan analyse --no-progress
