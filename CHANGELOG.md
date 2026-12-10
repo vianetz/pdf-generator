@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Changed
+- FPDF library to version 1.8.5 or higher, as older versions fail on PHP 8 and above
+
 ## [8.0.0] - 2026-12-10
 ### Added
 - `Pdf::attachContent()` to attach contents without a file
