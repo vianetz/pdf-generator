@@ -192,14 +192,14 @@ final class PdfTest extends TestCase
         // and the attachment is silently dropped.
         $merger->expects($this->once())
             ->method('addAttachment')
-            ->with('attachment.xml')
+            ->with('<xml/>', 'attachment.xml')
             ->willReturnSelf();
 
         $pdfMock = new \Vianetz\Pdf\Model\Pdf($config, new NoneEventManager(), new Dompdf($config), $merger);
         $pdfMock->add($this->getDocumentMock());
         $pdfMock->toPdf();
 
-        $pdfMock->attach('attachment.xml');
+        $pdfMock->attachContent('<xml/>', 'attachment.xml');
         $pdfMock->toPdf();
     }
 

@@ -25,6 +25,7 @@ use Vianetz\Pdf\Model\Config;
 
 class Fpdf extends AbstractMerger
 {
+    public const CREATOR = 'https://github.com/vianetz/pdf-generator';
     private const OUTPUT_MODE_STRING = 'S';
     private const OUTPUT_FORMAT_LANDSCAPE = 'L';
     private const OUTPUT_FORMAT_PORTRAIT = 'P';
@@ -48,7 +49,7 @@ class Fpdf extends AbstractMerger
 
         $this->fpdiModel->SetAuthor($config->getPdfAuthor());
         $this->fpdiModel->SetTitle($config->getPdfTitle());
-        $this->fpdiModel->setCreator('https://github.com/vianetz/pdf-generator');
+        $this->fpdiModel->setCreator(self::CREATOR);
     }
 
     /** Only sound for an unused merger, see {@see \Vianetz\Pdf\Model\MergerInterface}. Subclasses must call this. */
@@ -94,7 +95,7 @@ class Fpdf extends AbstractMerger
     }
 
     /** @throws \LogicException */
-    public function addAttachment(string $fileName): self
+    public function addAttachment(string $content, string $fileName): self
     {
         throw new \LogicException(sprintf('the %s merger cannot add attachments', static::class));
     }

@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace Vianetz\Pdf\Test;
 
 use PHPUnit\Framework\TestCase;
+use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\Generator\Dompdf;
 use Vianetz\Pdf\Model\HtmlDocument;
@@ -60,12 +61,15 @@ final class AttachmentTest extends TestCase
     /** A real EN 16931 invoice, as the pdf/a metadata is derived from its profile. */
     private function createZugferdXmlFile(string $invoiceId = '100000001'): string
     {
-        $xml = \horstoeko\zugferd\ZugferdDocumentBuilder::CreateNew(\horstoeko\zugferd\ZugferdProfiles::PROFILE_EN16931)
+        return $this->createTempFile($this->createZugferdXml($invoiceId), 'factur-x.xml');
+    }
+
+    private function createZugferdXml(string $invoiceId = '100000001'): string
+    {
+        return \horstoeko\zugferd\ZugferdDocumentBuilder::CreateNew(\horstoeko\zugferd\ZugferdProfiles::PROFILE_EN16931)
             ->setDocumentInformation($invoiceId, '380', new \DateTime('2026-11-01'), 'EUR')
             ->setDocumentSeller('Shop GmbH')
             ->getContent();
-
-        return $this->createTempFile($xml, 'factur-x.xml');
     }
 
     private function createPdf(string $marker = 'INVOICE-MARKER', ?Config $config = null): Pdf
@@ -83,7 +87,7 @@ final class AttachmentTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessageMatches('/' . preg_quote(Fpdf::class, '/') . '/');
 
-        (new Fpdf())->addAttachment('attachment.xml');
+        (new Fpdf())->addAttachment(self::XML_CONTENTS, 'attachment.xml');
     }
 
     public function testZugferdMergerEmbedsTheAttachment(): void
@@ -160,6 +164,22 @@ final class AttachmentTest extends TestCase
         $this->assertStringContainsString('/Author (Configured Author)', $pdfContents);
     }
 
+    /** This library followed by the ZUGFeRD library, the same in document info and XMP metadata as required by PDF/A. */
+    public function testZugferdPdfHasCreatorOfThisLibrary(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attachContent($this->createZugferdXml(), 'factur-x.xml');
+
+        $pdfContents = $pdf->toPdf();
+
+        preg_match('#/Creator \(([^)]*)\)#', $pdfContents, $creator);
+        preg_match('#<xmp:CreatorTool>([^<]*)#', $this->xmpMetadata($pdfContents), $creatorTool);
+        $this->assertStringStartsWith(Fpdf::CREATOR . ' / ', $creator[1] ?? '');
+        $this->assertSame($creator[1] ?? null, $creatorTool[1] ?? null);
+    }
+
     public function testOtherAttachmentsAreEmbeddedNextToZugferdXml(): void
     {
         $this->requireZugferdPackage();
@@ -193,6 +213,53 @@ final class AttachmentTest extends TestCase
         preg_match_all('#/AFRelationship\s*/(\w+)#', $pdfContents, $matches);
         $this->assertSame(['Unspecified', 'Unspecified'], $matches[1]);
         $this->assertSame(0, substr_count($pdfContents, '<x:xmpmeta'), 'no ZUGFeRD XMP metadata');
+    }
+
+    public function testContentIsEmbeddedWithoutFile(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attachContent(self::XML_CONTENTS, 'notes.xml');
+
+        $pdfContents = $pdf->toPdf();
+
+        $this->assertSame(1, substr_count($pdfContents, '/Type /EmbeddedFile'));
+        $this->assertStringContainsString('(notes.xml)', $pdfContents);
+    }
+
+    public function testZugferdContentIsHybridInvoice(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attachContent($this->createZugferdXml(), 'factur-x.xml');
+
+        $pdfContents = $pdf->toPdf();
+
+        preg_match_all('#/AFRelationship\s*/(\w+)#', $pdfContents, $matches);
+        $this->assertSame(['Alternative'], $matches[1]);
+        $this->assertMatchesRegularExpression('#fx:DocumentFileName(>|=")factur-x\.xml#', $this->xmpMetadata($pdfContents));
+    }
+
+    /** The file may be removed right after attaching, e.g. a temporary file. */
+    public function testAttachedFileIsReadImmediately(): void
+    {
+        $this->requireZugferdPackage();
+
+        $xmlFile = $this->createTempFile(self::XML_CONTENTS, 'notes.xml');
+        $pdf = $this->createPdf();
+        $pdf->attach($xmlFile);
+        unlink($xmlFile);
+
+        $this->assertStringContainsString('(notes.xml)', $pdf->toPdf());
+    }
+
+    public function testAttachingMissingFileFails(): void
+    {
+        $this->expectException(FileNotFoundException::class);
+
+        $this->createPdf()->attach($this->unwritablePath() . DIRECTORY_SEPARATOR . 'missing.xml');
     }
 
     public function testDocumentWithoutAttachmentsIsRenderedAsUsual(): void

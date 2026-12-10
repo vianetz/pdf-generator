@@ -56,9 +56,9 @@ class PdfMerge implements Pdfable
         }
     }
 
-    public function addAttachment(string $fileName): void
+    public function addAttachment(string $content, string $fileName): void
     {
-        $this->merger->addAttachment($fileName);
+        $this->merger->addAttachment($content, $fileName);
     }
 
     /** {@inheritDoc} */
