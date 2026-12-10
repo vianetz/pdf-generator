@@ -7,7 +7,7 @@ declare(strict_types=1);
  * This class wraps all the internal processes and is the main class that is intended to be used by developers.
  * Usage:
  * 1) Instantiate (optionally with your custom generator class)
- * 2) add($document) or attach($file)
+ * 2) add($document), attach($file) or attachContent($content, $fileName)
  * 3) toPdf() or saveToFile()
  *
  * @section LICENSE
@@ -27,6 +27,7 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Model;
 
+use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\InvalidDocumentException;
 use Vianetz\Pdf\Model\Generator\AbstractGenerator;
 use Vianetz\Pdf\NoDataException;
@@ -40,7 +41,7 @@ class Pdf implements CanSave, Pdfable
 
     /** @var list<\Vianetz\Pdf\Model\Pdfable|\Vianetz\Pdf\Model\Htmlable> */
     private array $documents = [];
-    /** @var list<string> */
+    /** @var list<array{content: string, fileName: string}> */
     private array $attachments = [];
 
     protected Config $config;
@@ -97,9 +98,24 @@ class Pdf implements CanSave, Pdfable
         return $this;
     }
 
+    /**
+     * The file is read immediately, so it may be removed afterwards.
+     *
+     * @throws FileNotFoundException
+     */
     final public function attach(string $file): self
     {
-        $this->attachments[] = $file;
+        $content = is_file($file) ? file_get_contents($file) : false;
+        if ($content === false) {
+            throw new FileNotFoundException(sprintf('attachment %s not found', $file));
+        }
+
+        return $this->attachContent($content, basename($file));
+    }
+
+    final public function attachContent(string $content, string $fileName): self
+    {
+        $this->attachments[] = ['content' => $content, 'fileName' => $fileName];
         // Reset cached pdf contents.
         $this->pdfContents = null;
 
@@ -180,8 +196,8 @@ class Pdf implements CanSave, Pdfable
 
     private function renderAttachments(PdfMerge $pdfMerge): void
     {
-        foreach ($this->attachments as $fileName) {
-            $pdfMerge->addAttachment($fileName);
+        foreach ($this->attachments as $attachment) {
+            $pdfMerge->addAttachment($attachment['content'], $attachment['fileName']);
         }
     }
 }

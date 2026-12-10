@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [8.0.0] - 2026-12-10
+### Added
+- `Pdf::attachContent()` to attach contents without a file
+### Changed
+- **Breaking:** `MergerInterface::addAttachment()` and `PdfMerge::addAttachment()` take the content and file name instead of a file name
+- `Pdf::attach()` reads the file immediately, so it may be removed afterwards, and throws `FileNotFoundException` for missing files
+- `Merger\ZugferdFpdf`: an attached ZUGFeRD/Factur-X XML makes the pdf a PDF/A-3 hybrid invoice (XMP metadata, `AFRelationship /Alternative`, PDF 1.7); fonts must be embedded for PDF/A-3 conformance
+- Several ZUGFeRD XML files are only embedded, as a hybrid invoice represents exactly one invoice
+- Other attachments next to a ZUGFeRD XML are restricted to the mime types horstoeko supports
+
 ## [7.0.0] - 2026-12-08
 ### Changed
 - Renderer is locked down by default: no inline php, javascript or remote resources and no chroot to `/`, see `Config` for the options to enable them

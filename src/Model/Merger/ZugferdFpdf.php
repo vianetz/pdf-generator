@@ -19,21 +19,89 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Model\Merger;
 
+use horstoeko\mimedb\MimeDb;
+use horstoeko\zugferd\exception\ZugferdBaseException;
+use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use horstoeko\zugferd\ZugferdPdfWriter;
+use horstoeko\zugferd\ZugferdProfileResolver;
+use setasign\Fpdi\PdfParser\StreamReader;
 use Vianetz\Pdf\Model\Config;
 
-/** @property ZugferdPdfWriter $fpdiModel */
+/**
+ * A ZUGFeRD / Factur-X xml attachment turns the pdf into a PDF/A-3 hybrid invoice: the xml is embedded as alternative
+ * representation (with the file name defined by its profile) and described in the XMP metadata. Other files are just
+ * embedded, as are several ZUGFeRD xml files because a hybrid invoice represents exactly one invoice (e.g. not a bulk
+ * print).
+ *
+ * @property ZugferdPdfWriter $fpdiModel
+ */
 final class ZugferdFpdf extends Fpdf
 {
+    private Config $config;
+    /** @var list<array{content: string, fileName: string}> */
+    private array $zugferdXmls = [];
+    /** @var list<array{content: string, fileName: string}> */
+    private array $attachments = [];
+
     public function __construct(?Config $config = null)
     {
-        parent::__construct($config, new ZugferdPdfWriter());
+        $this->config = $config ?? new Config();
+
+        parent::__construct($this->config, new ZugferdPdfWriter());
     }
 
-    public function addAttachment(string $fileName): self
+    public function addAttachment(string $content, string $fileName): self
     {
-        $this->fpdiModel->attach($fileName);
+        if (self::isZugferdXml($content)) {
+            $this->zugferdXmls[] = ['content' => $content, 'fileName' => $fileName];
+        } else {
+            $this->attachments[] = ['content' => $content, 'fileName' => $fileName];
+        }
 
         return $this;
+    }
+
+    public function toPdf(): string
+    {
+        if (count($this->zugferdXmls) !== 1) {
+            foreach ([...$this->zugferdXmls, ...$this->attachments] as $attachment) {
+                $mimeType = (new MimeDb())->findFirstMimeTypeByExtension(pathinfo($attachment['fileName'], PATHINFO_EXTENSION));
+                $this->fpdiModel->attach(
+                    StreamReader::createByString($attachment['content']),
+                    $attachment['fileName'],
+                    '',
+                    'Unspecified',
+                    $mimeType ?? 'application/octet-stream'
+                );
+            }
+
+            return parent::toPdf();
+        }
+
+        $merger = (new ZugferdDocumentPdfMerger($this->zugferdXmls[0]['content'], parent::toPdf()))
+            ->setAdditionalCreatorTool(self::CREATOR)
+            ->setAttachmentRelationshipTypeToAlternative()
+            ->setAttachmentPaneVisibility(false)
+            // PDF/A requires the same author and title in the document info and the XMP metadata
+            ->setMetaInformationCallback(fn (string $field): ?string => [
+                'author' => $this->config->getPdfAuthor(),
+                'title' => $this->config->getPdfTitle(),
+            ][$field] ?? null);
+        foreach ($this->attachments as $attachment) {
+            $merger->attachAdditionalFileByContent($attachment['content'], $attachment['fileName']);
+        }
+
+        return $merger->generateDocument()->downloadString();
+    }
+
+    private static function isZugferdXml(string $content): bool
+    {
+        try {
+            ZugferdProfileResolver::resolveProfileId($content);
+
+            return true;
+        } catch (ZugferdBaseException $exception) {
+            return false;
+        }
     }
 }

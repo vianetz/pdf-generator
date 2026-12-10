@@ -37,7 +37,7 @@ interface MergerInterface extends Pdfable
 
     public function addPage(): self;
 
-    public function addAttachment(string $fileName): self;
+    public function addAttachment(string $content, string $fileName): self;
 
     /** @throws \Vianetz\Pdf\FileNotFoundException */
     public function importBackgroundTemplateFile(string $pdfBackgroundFile): void;

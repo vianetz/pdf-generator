@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace Vianetz\Pdf\Test;
 
 use PHPUnit\Framework\TestCase;
+use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\InvalidDocumentException;
 use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\EventManagerInterface;
@@ -60,6 +61,13 @@ final class PdfTest extends TestCase
         parent::tearDown();
 
         $this->tearDownTempFiles();
+    }
+
+    public function testAttachingMissingFileFails(): void
+    {
+        $this->expectException(FileNotFoundException::class);
+
+        $this->getPdfMock()->attach($this->unwritablePath() . DIRECTORY_SEPARATOR . 'missing.xml');
     }
 
     public function testAddOneDocumentIncreasesDocumentCounterByOne(): void
@@ -192,14 +200,14 @@ final class PdfTest extends TestCase
         // and the attachment is silently dropped.
         $merger->expects($this->once())
             ->method('addAttachment')
-            ->with('attachment.xml')
+            ->with('<xml/>', 'attachment.xml')
             ->willReturnSelf();
 
         $pdfMock = new \Vianetz\Pdf\Model\Pdf($config, new NoneEventManager(), new Dompdf($config), $merger);
         $pdfMock->add($this->getDocumentMock());
         $pdfMock->toPdf();
 
-        $pdfMock->attach('attachment.xml');
+        $pdfMock->attachContent('<xml/>', 'attachment.xml');
         $pdfMock->toPdf();
     }
 
