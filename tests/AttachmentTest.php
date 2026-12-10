@@ -57,9 +57,20 @@ final class AttachmentTest extends TestCase
         return $this->createTempFile(self::XML_CONTENTS, 'factur-x.xml');
     }
 
-    private function createPdf(string $marker = 'INVOICE-MARKER'): Pdf
+    /** A real EN 16931 invoice, as the pdf/a metadata is derived from its profile. */
+    private function createZugferdXmlFile(string $invoiceId = '100000001'): string
     {
-        $config = new Config();
+        $xml = \horstoeko\zugferd\ZugferdDocumentBuilder::CreateNew(\horstoeko\zugferd\ZugferdProfiles::PROFILE_EN16931)
+            ->setDocumentInformation($invoiceId, '380', new \DateTime('2026-11-01'), 'EUR')
+            ->setDocumentSeller('Shop GmbH')
+            ->getContent();
+
+        return $this->createTempFile($xml, 'factur-x.xml');
+    }
+
+    private function createPdf(string $marker = 'INVOICE-MARKER', ?Config $config = null): Pdf
+    {
+        $config ??= new Config();
 
         $pdf = new Pdf($config, new NoneEventManager(), new Dompdf($config), new ZugferdFpdf($config));
         $pdf->add(new HtmlDocument('<html><body>' . $marker . '</body></html>'));
@@ -89,6 +100,99 @@ final class AttachmentTest extends TestCase
         $this->assertEquals(1, PdfContents::pageCount($pdfContents));
         $this->assertStringContainsString('EmbeddedFile', $pdfContents);
         $this->assertStringContainsString(basename($xmlFile), $pdfContents);
+    }
+
+    /** ZUGFeRD 2.x / Factur-X: the xml is an alternative representation of the visual invoice. */
+    public function testZugferdXmlIsAlternativeRepresentation(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attach($this->createZugferdXmlFile());
+
+        $pdfContents = $pdf->toPdf();
+
+        preg_match_all('#/AFRelationship\s*/(\w+)#', $pdfContents, $matches);
+        $this->assertSame(['Alternative'], $matches[1]);
+    }
+
+    public function testZugferdXmlIsDescribedInXmpMetadata(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attach($this->createZugferdXmlFile());
+
+        $xmp = $this->xmpMetadata($pdf->toPdf());
+
+        $this->assertMatchesRegularExpression('#pdfaid:part(>|=")3#', $xmp, 'PDF/A-3');
+        $this->assertStringContainsString('urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#', $xmp);
+        $this->assertMatchesRegularExpression('#fx:DocumentFileName(>|=")factur-x\.xml#', $xmp);
+        $this->assertMatchesRegularExpression('#fx:DocumentType(>|=")INVOICE#', $xmp);
+        $this->assertMatchesRegularExpression('#fx:ConformanceLevel(>|=")EN 16931#', $xmp);
+    }
+
+    public function testZugferdPdfStillContainsTheInvoice(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attach($this->createZugferdXmlFile());
+
+        $pdfContents = $pdf->toPdf();
+
+        $this->assertEquals(1, PdfContents::pageCount($pdfContents));
+        $this->assertStringContainsString('INVOICE-MARKER', PdfContents::text($pdfContents));
+    }
+
+    public function testZugferdPdfKeepsConfiguredAuthorAndTitle(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf('INVOICE-MARKER', (new Config())->setPdfAuthor('Configured Author')->setPdfTitle('Configured Title'));
+        $pdf->attach($this->createZugferdXmlFile());
+
+        $pdfContents = $pdf->toPdf();
+        $xmp = $this->xmpMetadata($pdfContents);
+
+        $this->assertMatchesRegularExpression('#<dc:creator>.*?<rdf:li>Configured Author</rdf:li>#s', $xmp);
+        $this->assertMatchesRegularExpression('#<dc:title>.*?<rdf:li[^>]*>Configured Title</rdf:li>#s', $xmp);
+        $this->assertStringContainsString('/Author (Configured Author)', $pdfContents);
+    }
+
+    public function testOtherAttachmentsAreEmbeddedNextToZugferdXml(): void
+    {
+        $this->requireZugferdPackage();
+
+        $otherFile = $this->createTempFile(self::XML_CONTENTS, 'delivery-note.xml');
+
+        $pdf = $this->createPdf();
+        $pdf->attach($otherFile);
+        $pdf->attach($this->createZugferdXmlFile());
+
+        $pdfContents = $pdf->toPdf();
+
+        $this->assertStringContainsString('delivery-note.xml', $pdfContents);
+        $this->assertStringContainsString('factur-x.xml', $pdfContents);
+    }
+
+    /** A ZUGFeRD pdf represents exactly one invoice, e.g. a bulk print of several invoices is none. */
+    public function testSeveralZugferdXmlsAreJustEmbedded(): void
+    {
+        $this->requireZugferdPackage();
+
+        $pdf = $this->createPdf();
+        $pdf->attach($this->createZugferdXmlFile('100000001'));
+        $pdf->add(new HtmlDocument('<html><body>SECOND-INVOICE</body></html>'));
+        $pdf->attach($this->createZugferdXmlFile('100000002'));
+
+        $pdfContents = $pdf->toPdf();
+
+        $this->assertEquals(2, PdfContents::pageCount($pdfContents));
+        $this->assertSame(2, substr_count($pdfContents, '/Type /EmbeddedFile'));
+        preg_match_all('#/AFRelationship\s*/(\w+)#', $pdfContents, $matches);
+        $this->assertSame(['Unspecified', 'Unspecified'], $matches[1]);
+        $this->assertSame(0, substr_count($pdfContents, '<x:xmpmeta'), 'no ZUGFeRD XMP metadata');
     }
 
     public function testDocumentWithoutAttachmentsIsRenderedAsUsual(): void
@@ -142,5 +246,15 @@ final class AttachmentTest extends TestCase
             substr_count($renderedOnce->toPdf(), basename($xmlFile)),
             substr_count($secondRender, basename($xmlFile))
         );
+    }
+
+    /** The catalog's metadata stream, uncompressed as required by PDF/A. */
+    private function xmpMetadata(string $pdfContents): string
+    {
+        if (! preg_match('#<x:xmpmeta.*?</x:xmpmeta>#s', $pdfContents, $matches)) {
+            self::fail('pdf contains no XMP metadata');
+        }
+
+        return $matches[0];
     }
 }

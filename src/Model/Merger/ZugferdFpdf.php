@@ -19,21 +19,78 @@ declare(strict_types=1);
 
 namespace Vianetz\Pdf\Model\Merger;
 
+use horstoeko\zugferd\exception\ZugferdBaseException;
+use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use horstoeko\zugferd\ZugferdPdfWriter;
+use horstoeko\zugferd\ZugferdProfileResolver;
 use Vianetz\Pdf\Model\Config;
 
-/** @property ZugferdPdfWriter $fpdiModel */
+/**
+ * A ZUGFeRD / Factur-X xml attachment turns the pdf into a PDF/A-3 hybrid invoice: the xml is embedded as alternative
+ * representation and described in the XMP metadata. Other files are just embedded, as are several ZUGFeRD xml files
+ * because a hybrid invoice represents exactly one invoice (e.g. not a bulk print).
+ *
+ * @property ZugferdPdfWriter $fpdiModel
+ */
 final class ZugferdFpdf extends Fpdf
 {
+    private Config $config;
+    /** @var list<string> */
+    private array $zugferdXmlFiles = [];
+    /** @var list<string> */
+    private array $attachments = [];
+
     public function __construct(?Config $config = null)
     {
-        parent::__construct($config, new ZugferdPdfWriter());
+        $this->config = $config ?? new Config();
+
+        parent::__construct($this->config, new ZugferdPdfWriter());
     }
 
     public function addAttachment(string $fileName): self
     {
-        $this->fpdiModel->attach($fileName);
+        if (self::isZugferdXml($fileName)) {
+            $this->zugferdXmlFiles[] = $fileName;
+        } else {
+            $this->attachments[] = $fileName;
+        }
 
         return $this;
+    }
+
+    public function toPdf(): string
+    {
+        if (count($this->zugferdXmlFiles) !== 1) {
+            foreach ([...$this->zugferdXmlFiles, ...$this->attachments] as $fileName) {
+                $this->fpdiModel->attach($fileName);
+            }
+
+            return parent::toPdf();
+        }
+
+        $merger = (new ZugferdDocumentPdfMerger($this->zugferdXmlFiles[0], parent::toPdf()))
+            ->setAttachmentRelationshipTypeToAlternative()
+            ->setAttachmentPaneVisibility(false)
+            // PDF/A requires the same author and title in the document info and the XMP metadata
+            ->setMetaInformationCallback(fn (string $field): ?string => [
+                'author' => $this->config->getPdfAuthor(),
+                'title' => $this->config->getPdfTitle(),
+            ][$field] ?? null);
+        foreach ($this->attachments as $fileName) {
+            $merger->attachAdditionalFileByRealFile($fileName);
+        }
+
+        return $merger->generateDocument()->downloadString();
+    }
+
+    private static function isZugferdXml(string $fileName): bool
+    {
+        try {
+            ZugferdProfileResolver::resolveProfileId((string)file_get_contents($fileName));
+
+            return true;
+        } catch (ZugferdBaseException $exception) {
+            return false;
+        }
     }
 }
