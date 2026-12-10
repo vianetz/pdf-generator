@@ -20,7 +20,6 @@ declare(strict_types=1);
 namespace Vianetz\Pdf\Test;
 
 use PHPUnit\Framework\TestCase;
-use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\Generator\Dompdf;
 use Vianetz\Pdf\Model\HtmlDocument;
@@ -29,28 +28,27 @@ use Vianetz\Pdf\Model\Merger\ZugferdFpdf;
 use Vianetz\Pdf\Model\NoneEventManager;
 use Vianetz\Pdf\Model\Pdf;
 
-/**
- * Attaching files to the generated pdf, i.e. the ZUGFeRD / Factur-X use case. Only ZugferdFpdf can do this,
- * so most tests here are skipped without the suggested horstoeko/zugferd package.
- */
-final class AttachmentTest extends TestCase
+/** Attaching files to the generated pdf, i.e. the ZUGFeRD / Factur-X use case. */
+final class ZugferdFpdfTest extends TestCase
 {
     use TempFiles;
 
     private const XML_CONTENTS = '<?xml version="1.0" encoding="UTF-8"?><CrossIndustryInvoice/>';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! class_exists(\horstoeko\zugferd\ZugferdPdfWriter::class)) {
+            self::markTestSkipped('the suggested package horstoeko/zugferd is not installed');
+        }
+    }
 
     protected function tearDown(): void
     {
         parent::tearDown();
 
         $this->tearDownTempFiles();
-    }
-
-    private function requireZugferdPackage(): void
-    {
-        if (! class_exists(\horstoeko\zugferd\ZugferdPdfWriter::class)) {
-            self::markTestSkipped('the suggested package horstoeko/zugferd is not installed');
-        }
     }
 
     private function createXmlFile(): string
@@ -82,18 +80,8 @@ final class AttachmentTest extends TestCase
         return $pdf;
     }
 
-    public function testDefaultMergerCannotAddAttachments(): void
-    {
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessageMatches('/' . preg_quote(Fpdf::class, '/') . '/');
-
-        (new Fpdf())->addAttachment(self::XML_CONTENTS, 'attachment.xml');
-    }
-
     public function testZugferdMergerEmbedsTheAttachment(): void
     {
-        $this->requireZugferdPackage();
-
         $xmlFile = $this->createXmlFile();
 
         $pdf = $this->createPdf();
@@ -109,8 +97,6 @@ final class AttachmentTest extends TestCase
     /** ZUGFeRD 2.x / Factur-X: the xml is an alternative representation of the visual invoice. */
     public function testZugferdXmlIsAlternativeRepresentation(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attach($this->createZugferdXmlFile());
 
@@ -122,8 +108,6 @@ final class AttachmentTest extends TestCase
 
     public function testZugferdXmlIsDescribedInXmpMetadata(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attach($this->createZugferdXmlFile());
 
@@ -138,8 +122,6 @@ final class AttachmentTest extends TestCase
 
     public function testZugferdPdfStillContainsTheInvoice(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attach($this->createZugferdXmlFile());
 
@@ -151,8 +133,6 @@ final class AttachmentTest extends TestCase
 
     public function testZugferdPdfKeepsConfiguredAuthorAndTitle(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf('INVOICE-MARKER', (new Config())->setPdfAuthor('Configured Author')->setPdfTitle('Configured Title'));
         $pdf->attach($this->createZugferdXmlFile());
 
@@ -167,8 +147,6 @@ final class AttachmentTest extends TestCase
     /** This library followed by the ZUGFeRD library, the same in document info and XMP metadata as required by PDF/A. */
     public function testZugferdPdfHasCreatorOfThisLibrary(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attachContent($this->createZugferdXml(), 'factur-x.xml');
 
@@ -182,8 +160,6 @@ final class AttachmentTest extends TestCase
 
     public function testOtherAttachmentsAreEmbeddedNextToZugferdXml(): void
     {
-        $this->requireZugferdPackage();
-
         $otherFile = $this->createTempFile(self::XML_CONTENTS, 'delivery-note.xml');
 
         $pdf = $this->createPdf();
@@ -199,8 +175,6 @@ final class AttachmentTest extends TestCase
     /** A ZUGFeRD pdf represents exactly one invoice, e.g. a bulk print of several invoices is none. */
     public function testSeveralZugferdXmlsAreJustEmbedded(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attach($this->createZugferdXmlFile('100000001'));
         $pdf->add(new HtmlDocument('<html><body>SECOND-INVOICE</body></html>'));
@@ -217,8 +191,6 @@ final class AttachmentTest extends TestCase
 
     public function testContentIsEmbeddedWithoutFile(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attachContent(self::XML_CONTENTS, 'notes.xml');
 
@@ -230,8 +202,6 @@ final class AttachmentTest extends TestCase
 
     public function testZugferdContentIsHybridInvoice(): void
     {
-        $this->requireZugferdPackage();
-
         $pdf = $this->createPdf();
         $pdf->attachContent($this->createZugferdXml(), 'factur-x.xml');
 
@@ -245,8 +215,6 @@ final class AttachmentTest extends TestCase
     /** The file may be removed right after attaching, e.g. a temporary file. */
     public function testAttachedFileIsReadImmediately(): void
     {
-        $this->requireZugferdPackage();
-
         $xmlFile = $this->createTempFile(self::XML_CONTENTS, 'notes.xml');
         $pdf = $this->createPdf();
         $pdf->attach($xmlFile);
@@ -255,17 +223,8 @@ final class AttachmentTest extends TestCase
         $this->assertStringContainsString('(notes.xml)', $pdf->toPdf());
     }
 
-    public function testAttachingMissingFileFails(): void
-    {
-        $this->expectException(FileNotFoundException::class);
-
-        $this->createPdf()->attach($this->unwritablePath() . DIRECTORY_SEPARATOR . 'missing.xml');
-    }
-
     public function testDocumentWithoutAttachmentsIsRenderedAsUsual(): void
     {
-        $this->requireZugferdPackage();
-
         $pdfContents = $this->createPdf()->toPdf();
 
         $this->assertEquals(1, PdfContents::pageCount($pdfContents));
@@ -275,8 +234,6 @@ final class AttachmentTest extends TestCase
     /** The 6.0.0 regression against a real merger instead of a mock - this used to fail, not just drop the attachment. */
     public function testAttachmentAddedAfterAFirstRenderEndsUpInTheSecondRender(): void
     {
-        $this->requireZugferdPackage();
-
         $xmlFile = $this->createXmlFile();
 
         $pdf = $this->createPdf();
@@ -292,8 +249,6 @@ final class AttachmentTest extends TestCase
 
     public function testAttachmentIsNotEmbeddedTwiceWhenRenderingAgain(): void
     {
-        $this->requireZugferdPackage();
-
         $xmlFile = $this->createXmlFile();
 
         $pdf = $this->createPdf();

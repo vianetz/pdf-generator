@@ -127,4 +127,12 @@ final class PdfMergeTest extends TestCase
 
         $this->assertMatchesRegularExpression('/MediaBox\s*\[\s*0\s+0\s+420\.\d+\s+595\.\d+\s*\]/', $pdfMerge->toPdf());
     }
+
+    public function testDefaultMergerCannotAddAttachments(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/' . preg_quote(Fpdf::class, '/') . '/');
+
+        (new Fpdf())->addAttachment('<xml/>', 'attachment.xml');
+    }
 }

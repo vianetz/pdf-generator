@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace Vianetz\Pdf\Test;
 
 use PHPUnit\Framework\TestCase;
+use Vianetz\Pdf\FileNotFoundException;
 use Vianetz\Pdf\InvalidDocumentException;
 use Vianetz\Pdf\Model\Config;
 use Vianetz\Pdf\Model\EventManagerInterface;
@@ -60,6 +61,13 @@ final class PdfTest extends TestCase
         parent::tearDown();
 
         $this->tearDownTempFiles();
+    }
+
+    public function testAttachingMissingFileFails(): void
+    {
+        $this->expectException(FileNotFoundException::class);
+
+        $this->getPdfMock()->attach($this->unwritablePath() . DIRECTORY_SEPARATOR . 'missing.xml');
     }
 
     public function testAddOneDocumentIncreasesDocumentCounterByOne(): void
